@@ -13,6 +13,36 @@ st.set_page_config(
 
 apply_theme()
 
+st.markdown("""
+<style>
+    /* Hide all sidebar elements */
+    [data-testid="stSidebar"],
+    [data-testid="collapsedControl"],
+    [data-testid="stSidebarCollapsedControl"],
+    section[data-testid="stSidebar"],
+    div[data-testid="stSidebarCollapsedControl"],
+    .css-1cypcdb,
+    .css-18e3th9,
+    .css-164nlkn,
+    button[kind="headerNoPadding"] {
+        display: none !important;
+        visibility: hidden !important;
+        width: 0 !important;
+        height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+    }
+    
+    /* Hide the collapse arrow button */
+    button[data-testid="baseButton-headerNoPadding"],
+    [data-testid="stSidebarNavItems"],
+    .st-emotion-cache-1cypcdb {
+        display: none !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 if is_authenticated():
     st.switch_page("pages/2_Dashboard.py")
 
