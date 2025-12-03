@@ -114,6 +114,7 @@ This application provides a user-friendly web interface for SSH server managemen
 - List active screen sessions
 - Create new sessions
 - Kill sessions
+- **Watch Live** - View real-time output from running sessions with auto-refresh
 
 ## Environment Variables
 
@@ -138,3 +139,6 @@ The application runs on port 5000 with Streamlit's built-in web server.
 - Added durable job persistence for APScheduler using MongoDBJobStore
 - Fixed all LSP type errors for clean codebase
 - All 8 pages fully functional with dark terminal theme
+- Added **Watch Live** feature for screen sessions with real-time output and auto-refresh
+- Fixed navigation: hidden sidebar on landing/auth pages for cleaner UI
+- Added session name sanitization to prevent command injection
