@@ -16,6 +16,11 @@ DARK_THEME_CSS = """
         --accent-purple: #a371f7;
     }
     
+    /* Hide default Streamlit page navigation */
+    [data-testid="stSidebarNav"] {
+        display: none !important;
+    }
+    
     .stApp {
         background-color: var(--bg-primary);
     }
