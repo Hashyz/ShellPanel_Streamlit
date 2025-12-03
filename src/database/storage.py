@@ -6,26 +6,41 @@ from src.models.schemas import (
     Server, CommandHistory, ScreenSession, AutomationTask, 
     TaskExecution, CommandSnippet, ServerMetric, User, Workspace
 )
+from src.utils.encryption import encrypt_password, decrypt_password, is_encrypted
 
 class Storage:
+    def _decrypt_server_password(self, server: Server) -> Server:
+        if server.password and is_encrypted(server.password):
+            server.password = decrypt_password(server.password)
+        return server
+    
     def get_servers(self, workspace_id: str) -> List[Server]:
         collection = get_collection("servers")
         docs = list(collection.find({"workspace_id": workspace_id}))
-        return [Server.from_dict(doc) for doc in docs]
+        servers = [Server.from_dict(doc) for doc in docs]
+        return [self._decrypt_server_password(s) for s in servers]
     
     def get_server(self, server_id: str, workspace_id: str) -> Optional[Server]:
         collection = get_collection("servers")
         doc = collection.find_one({"_id": ObjectId(server_id), "workspace_id": workspace_id})
-        return Server.from_dict(doc) if doc else None
+        if doc:
+            server = Server.from_dict(doc)
+            return self._decrypt_server_password(server)
+        return None
     
     def get_server_with_password(self, server_id: str) -> Optional[Server]:
         collection = get_collection("servers")
         doc = collection.find_one({"_id": ObjectId(server_id)})
-        return Server.from_dict(doc) if doc else None
+        if doc:
+            server = Server.from_dict(doc)
+            return self._decrypt_server_password(server)
+        return None
     
     def create_server(self, server: Server) -> Server:
         collection = get_collection("servers")
         data = server.to_dict()
+        if data.get("password"):
+            data["password"] = encrypt_password(data["password"])
         result = collection.insert_one(data)
         server.id = str(result.inserted_id)
         return server
@@ -33,12 +48,17 @@ class Storage:
     def update_server(self, server_id: str, data: Dict[str, Any], workspace_id: str) -> Optional[Server]:
         collection = get_collection("servers")
         data["updated_at"] = datetime.now()
+        if "password" in data and data["password"]:
+            data["password"] = encrypt_password(data["password"])
         result = collection.find_one_and_update(
             {"_id": ObjectId(server_id), "workspace_id": workspace_id},
             {"$set": data},
             return_document=True
         )
-        return Server.from_dict(result) if result else None
+        if result:
+            server = Server.from_dict(result)
+            return self._decrypt_server_password(server)
+        return None
     
     def update_server_status(self, server_id: str, status: str) -> None:
         collection = get_collection("servers")
@@ -225,6 +245,15 @@ class Storage:
         result = collection.insert_one(data)
         workspace.id = str(result.inserted_id)
         return workspace
+    
+    def update_workspace(self, workspace_id: str, data: Dict[str, Any]) -> Optional[Workspace]:
+        collection = get_collection("workspaces")
+        result = collection.find_one_and_update(
+            {"_id": ObjectId(workspace_id)},
+            {"$set": data},
+            return_document=True
+        )
+        return Workspace.from_dict(result) if result else None
     
     def update_user_workspace(self, user_id: str, workspace_id: str) -> None:
         collection = get_collection("users")

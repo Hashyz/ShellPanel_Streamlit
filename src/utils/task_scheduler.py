@@ -1,5 +1,7 @@
+import os
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.jobstores.mongodb import MongoDBJobStore
 from datetime import datetime
 from typing import Dict, Optional
 import threading
@@ -24,10 +26,29 @@ class TaskScheduler:
         if self._initialized:
             return
         
-        self.scheduler = BackgroundScheduler()
+        mongo_uri = os.environ.get("MONGODB_URI", "mongodb://localhost:27017")
+        
+        jobstores = {
+            'default': MongoDBJobStore(
+                database='shellpanel',
+                collection='apscheduler_jobs',
+                host=mongo_uri
+            )
+        }
+        
+        self.scheduler = BackgroundScheduler(jobstores=jobstores)
         self.jobs: Dict[str, str] = {}
         self.scheduler.start()
+        self._load_existing_jobs()
         self._initialized = True
+    
+    def _load_existing_jobs(self) -> None:
+        try:
+            existing_jobs = self.scheduler.get_jobs()
+            for job in existing_jobs:
+                self.jobs[job.id] = job.id
+        except Exception as e:
+            print(f"Failed to load existing jobs: {e}")
     
     def add_scheduled_task(self, task: AutomationTask) -> bool:
         if not task.schedule or task.type != "scheduled":

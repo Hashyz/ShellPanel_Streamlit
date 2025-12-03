@@ -125,6 +125,16 @@ The application runs on port 5000 with Streamlit's built-in web server.
 
 ## Security
 
-- Passwords are hashed with bcrypt
-- SSH credentials stored securely in MongoDB
-- Session-based authentication
+- User passwords are hashed with bcrypt
+- SSH server credentials are encrypted at rest using Fernet symmetric encryption
+- Encryption key is stored in `.encryption_key` file (auto-generated, added to .gitignore)
+- Session-based authentication with workspace isolation
+- Backward compatible with existing unencrypted credentials
+
+## Recent Changes (Dec 2025)
+
+- Fixed critical security issue: SSH passwords now encrypted at rest using Fernet
+- Fixed workspace ownership persistence in signup flow
+- Added durable job persistence for APScheduler using MongoDBJobStore
+- Fixed all LSP type errors for clean codebase
+- All 8 pages fully functional with dark terminal theme

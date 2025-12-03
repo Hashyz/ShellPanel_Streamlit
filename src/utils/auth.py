@@ -30,7 +30,7 @@ def signup(email: str, password: str, name: str) -> Tuple[bool, str, Optional[Us
     )
     user = storage.create_user(user)
     
-    workspace.owner_id = user.id
+    storage.update_workspace(workspace.id, {"owner_id": user.id})
     
     return True, "Account created successfully", user
 
