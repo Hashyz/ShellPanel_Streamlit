@@ -142,6 +142,17 @@ shellpanel/
     └── config.toml            # Streamlit configuration
 ```
 
+## SSH Tunneling
+
+ShellPanel supports SSH over HTTPS tunneling for platforms that block port 22 (like Streamlit Cloud).
+
+**Supported tunnel types:**
+- Cloudflare Tunnel (Recommended)
+- Ngrok
+- HTTPS Proxy
+
+See [Tunnel Setup Guide](docs/TUNNEL_SETUP.md) for detailed instructions on configuring tunnels.
+
 ## Environment Variables
 
 | Variable | Description | Default |

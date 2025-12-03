@@ -90,6 +90,22 @@ if st.session_state.get("show_add_server"):
             port = st.number_input("Port", value=22, min_value=1, max_value=65535)
             password = st.text_input("Password", type="password", placeholder="SSH password")
         
+        st.markdown("---")
+        st.markdown("#### Tunnel Settings (Optional)")
+        st.caption("Use tunneling to connect via HTTPS when direct SSH is blocked")
+        
+        use_tunnel = st.checkbox("Enable Tunnel Connection")
+        
+        if use_tunnel:
+            tcol1, tcol2 = st.columns(2)
+            with tcol1:
+                tunnel_url = st.text_input("Tunnel URL", placeholder="https://your-tunnel.trycloudflare.com")
+            with tcol2:
+                tunnel_type = st.selectbox("Tunnel Type", ["cloudflare", "ngrok", "https_proxy"])
+        else:
+            tunnel_url = ""
+            tunnel_type = "cloudflare"
+        
         col1, col2 = st.columns(2)
         
         with col1:
@@ -101,6 +117,8 @@ if st.session_state.get("show_add_server"):
         if submitted:
             if not name or not host or not username or not password:
                 st.error("Please fill in all required fields")
+            elif use_tunnel and not tunnel_url:
+                st.error("Please enter a tunnel URL when tunnel is enabled")
             else:
                 server = Server(
                     name=name,
@@ -108,7 +126,10 @@ if st.session_state.get("show_add_server"):
                     port=port,
                     username=username,
                     password=password,
-                    workspace_id=user.workspace_id
+                    workspace_id=user.workspace_id,
+                    use_tunnel=use_tunnel,
+                    tunnel_url=tunnel_url,
+                    tunnel_type=tunnel_type
                 )
                 storage.create_server(server)
                 st.success(f"Server '{name}' added successfully!")
@@ -136,6 +157,23 @@ if st.session_state.get("editing_server"):
                 port = st.number_input("Port", value=server.port, min_value=1, max_value=65535)
                 password = st.text_input("New Password (leave empty to keep current)", type="password")
             
+            st.markdown("---")
+            st.markdown("#### Tunnel Settings")
+            
+            use_tunnel = st.checkbox("Enable Tunnel Connection", value=server.use_tunnel)
+            
+            if use_tunnel:
+                tcol1, tcol2 = st.columns(2)
+                with tcol1:
+                    tunnel_url = st.text_input("Tunnel URL", value=server.tunnel_url, placeholder="https://your-tunnel.trycloudflare.com")
+                with tcol2:
+                    tunnel_types = ["cloudflare", "ngrok", "https_proxy"]
+                    tunnel_idx = tunnel_types.index(server.tunnel_type) if server.tunnel_type in tunnel_types else 0
+                    tunnel_type = st.selectbox("Tunnel Type", tunnel_types, index=tunnel_idx)
+            else:
+                tunnel_url = ""
+                tunnel_type = server.tunnel_type
+            
             col1, col2 = st.columns(2)
             
             with col1:
@@ -149,7 +187,10 @@ if st.session_state.get("editing_server"):
                     "name": name,
                     "host": host,
                     "port": port,
-                    "username": username
+                    "username": username,
+                    "use_tunnel": use_tunnel,
+                    "tunnel_url": tunnel_url,
+                    "tunnel_type": tunnel_type
                 }
                 if password:
                     update_data["password"] = password
@@ -169,13 +210,16 @@ else:
     def handle_connect(server_id):
         server = storage.get_server_with_password(server_id)
         if server:
-            with st.spinner(f"Connecting to {server.name}..."):
+            with st.spinner(f"Connecting to {server.name}..." + (" (via tunnel)" if server.use_tunnel else "")):
                 success, message = ssh_manager.connect(
-                    server.id, server.host, server.port, server.username, server.password
+                    server.id, server.host, server.port, server.username, server.password,
+                    use_tunnel=server.use_tunnel,
+                    tunnel_url=server.tunnel_url,
+                    tunnel_type=server.tunnel_type
                 )
                 if success:
                     storage.update_server_status(server_id, "connected")
-                    st.success(f"Connected to {server.name}")
+                    st.success(f"Connected to {server.name}" + (" via tunnel" if server.use_tunnel else ""))
                 else:
                     st.error(f"Connection failed: {message}")
         st.rerun()

@@ -15,6 +15,9 @@ class Server:
     workspace_id: str = ""
     last_active: Optional[datetime] = None
     created_at: datetime = field(default_factory=datetime.now)
+    use_tunnel: bool = False
+    tunnel_url: str = ""
+    tunnel_type: str = "cloudflare"
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -26,7 +29,10 @@ class Server:
             "status": self.status,
             "workspace_id": self.workspace_id,
             "last_active": self.last_active,
-            "created_at": self.created_at
+            "created_at": self.created_at,
+            "use_tunnel": self.use_tunnel,
+            "tunnel_url": self.tunnel_url,
+            "tunnel_type": self.tunnel_type
         }
     
     @classmethod
@@ -41,13 +47,19 @@ class Server:
             status=data.get("status", "disconnected"),
             workspace_id=data.get("workspace_id", ""),
             last_active=data.get("last_active"),
-            created_at=data.get("created_at", datetime.now())
+            created_at=data.get("created_at", datetime.now()),
+            use_tunnel=data.get("use_tunnel", False),
+            tunnel_url=data.get("tunnel_url", ""),
+            tunnel_type=data.get("tunnel_type", "cloudflare")
         )
     
     def safe_dict(self) -> Dict[str, Any]:
         d = self.to_dict()
         d["id"] = self.id
         del d["password"]
+        d["use_tunnel"] = self.use_tunnel
+        d["tunnel_url"] = self.tunnel_url
+        d["tunnel_type"] = self.tunnel_type
         return d
 
 @dataclass

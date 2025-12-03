@@ -142,3 +142,7 @@ The application runs on port 5000 with Streamlit's built-in web server.
 - Added **Watch Live** feature for screen sessions with real-time output and auto-refresh
 - Fixed navigation: hidden sidebar on landing/auth pages for cleaner UI
 - Added session name sanitization to prevent command injection
+- Added **SSH Tunnel Support** for connecting via HTTPS when SSH port 22 is blocked
+  - Supports Cloudflare Tunnel, Ngrok, and HTTPS proxies
+  - Tunnel configuration in server add/edit forms
+  - Visual "TUNNEL" badge on server cards

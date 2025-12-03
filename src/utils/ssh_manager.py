@@ -1,17 +1,19 @@
 import paramiko
-from typing import Dict, Tuple, Optional, List, Any
+from typing import Dict, Tuple, Optional, List, Any, Union
 import os
 import stat
 from datetime import datetime
 import io
+import socket
 
 class SSHConnection:
-    def __init__(self, client: paramiko.SSHClient, server_id: str):
+    def __init__(self, client: paramiko.SSHClient, server_id: str, tunnel_socket: Optional[Any] = None):
         self.client = client
         self.server_id = server_id
         self.connected = True
         self.last_error: Optional[str] = None
         self.sftp: Optional[paramiko.SFTPClient] = None
+        self.tunnel_socket = tunnel_socket
 
 class SSHManager:
     _instance = None
@@ -25,32 +27,61 @@ class SSHManager:
             cls._instance = super().__new__(cls)
         return cls._instance
     
-    def connect(self, server_id: str, host: str, port: int, username: str, password: str) -> Tuple[bool, str]:
+    def connect(self, server_id: str, host: str, port: int, username: str, password: str,
+                use_tunnel: bool = False, tunnel_url: str = "", tunnel_type: str = "cloudflare") -> Tuple[bool, str]:
         try:
             if server_id in self.connections:
                 self.disconnect(server_id)
             
             client = paramiko.SSHClient()
             client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-            client.connect(
-                hostname=host,
-                port=port,
-                username=username,
-                password=password,
-                timeout=30,
-                allow_agent=False,
-                look_for_keys=False
-            )
             
-            conn = SSHConnection(client, server_id)
+            tunnel_socket = None
+            
+            if use_tunnel and tunnel_url:
+                success, sock_or_error = self._create_tunnel_connection(tunnel_url, tunnel_type, host, port)
+                if not success:
+                    return False, sock_or_error
+                tunnel_socket = sock_or_error
+                
+                transport = paramiko.Transport(tunnel_socket)
+                transport.connect(username=username, password=password)
+                setattr(client, '_transport', transport)
+            else:
+                client.connect(
+                    hostname=host,
+                    port=port,
+                    username=username,
+                    password=password,
+                    timeout=30,
+                    allow_agent=False,
+                    look_for_keys=False
+                )
+            
+            conn = SSHConnection(client, server_id, tunnel_socket)
             self.connections[server_id] = conn
-            return True, "Connected successfully"
+            return True, "Connected successfully" + (" via tunnel" if use_tunnel else "")
         except paramiko.AuthenticationException:
             return False, "Authentication failed. Check username and password."
         except paramiko.SSHException as e:
             return False, f"SSH error: {str(e)}"
         except Exception as e:
             return False, f"Connection failed: {str(e)}"
+    
+    def _create_tunnel_connection(self, tunnel_url: str, tunnel_type: str, 
+                                   target_host: str, target_port: int) -> Tuple[bool, Union[Any, str]]:
+        try:
+            from src.utils.tunnel_transport import TunnelConnection
+            
+            sock, error = TunnelConnection.connect(tunnel_url, tunnel_type, target_host, target_port)
+            if sock:
+                return True, sock
+            return False, error
+                
+        except ImportError as e:
+            return False, f"Tunnel transport not available: {str(e)}"
+        except Exception as e:
+            return False, f"Tunnel connection failed: {str(e)}"
     
     def disconnect(self, server_id: str) -> None:
         if server_id in self.connections:
@@ -59,6 +90,8 @@ class SSHManager:
                 if conn.sftp:
                     conn.sftp.close()
                 conn.client.close()
+                if conn.tunnel_socket:
+                    conn.tunnel_socket.close()
             except:
                 pass
             del self.connections[server_id]
