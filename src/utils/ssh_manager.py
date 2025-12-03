@@ -316,13 +316,18 @@ class SSHManager:
         if not self.is_connected(server_id):
             return False, "Not connected"
         
+        safe_name = self._sanitize_session_name(name)
+        if not safe_name:
+            return False, "Invalid session name. Use only letters, numbers, dots, dashes and underscores."
+        
         try:
-            cmd = f"screen -dmS {name}"
+            cmd = f"screen -dmS '{safe_name}'"
             if command:
-                cmd = f"screen -dmS {name} {command}"
+                safe_cmd = command.replace("'", "'\"'\"'")
+                cmd = f"screen -dmS '{safe_name}' bash -c '{safe_cmd}'"
             output, success = self.execute_command(server_id, cmd)
             if success:
-                return True, f"Screen session '{name}' created"
+                return True, f"Screen session '{safe_name}' created"
             return False, output
         except Exception as e:
             return False, str(e)
@@ -331,10 +336,41 @@ class SSHManager:
         if not self.is_connected(server_id):
             return False, "Not connected"
         
+        safe_name = self._sanitize_session_name(name)
+        if not safe_name:
+            return False, "Invalid session name"
+        
         try:
-            output, success = self.execute_command(server_id, f"screen -S {name} -X quit")
-            return True, f"Screen session '{name}' terminated"
+            output, success = self.execute_command(server_id, f"screen -S '{safe_name}' -X quit")
+            return True, f"Screen session '{safe_name}' terminated"
         except Exception as e:
             return False, str(e)
+    
+    def _sanitize_session_name(self, name: str) -> str:
+        """Sanitize screen session name to prevent command injection"""
+        import re
+        if not re.match(r'^[A-Za-z0-9._-]+$', name):
+            return ""
+        return name
+    
+    def get_screen_output(self, server_id: str, session_name: str) -> Tuple[str, str]:
+        if not self.is_connected(server_id):
+            return "", "Not connected to server"
+        
+        safe_name = self._sanitize_session_name(session_name)
+        if not safe_name:
+            return "", "Invalid session name"
+        
+        try:
+            import hashlib
+            temp_file = f"/tmp/screen_output_{hashlib.md5(safe_name.encode()).hexdigest()[:8]}.txt"
+            cmd = f"screen -S '{safe_name}' -X hardcopy {temp_file} && cat {temp_file} && rm -f {temp_file}"
+            output, success = self.execute_command(server_id, cmd)
+            if success:
+                return output, ""
+            else:
+                return "", output if output else "Failed to capture screen output"
+        except Exception as e:
+            return "", str(e)
 
 ssh_manager = SSHManager()
